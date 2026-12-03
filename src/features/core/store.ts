@@ -2,6 +2,8 @@ import { produce } from "immer";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { useSession } from "@/features/auth/session";
+import { createApiTransport } from "@/services/apiTransport";
+import { httpClient, isMockMode } from "@/services/httpClient";
 import { uid } from "@/shared/format";
 import { createTabTransport, type Transport } from "@/shared/realtime";
 import { applyEvent } from "./reducer";
@@ -9,8 +11,17 @@ import { createSeed } from "./seed";
 import type { Domain, DomainEvent, EventBody } from "./types";
 
 const EMPTY: Domain = {
-  version: 0, staff: [], tables: [], menu: [], ingredients: [], orders: [], shifts: [],
-  waste: [], purchaseOrders: [], notices: [], audit: [],
+  version: 0,
+  staff: [],
+  tables: [],
+  menu: [],
+  ingredients: [],
+  orders: [],
+  shifts: [],
+  waste: [],
+  purchaseOrders: [],
+  notices: [],
+  audit: [],
 };
 
 interface DomainStore extends Domain {
@@ -21,18 +32,13 @@ export const useDomain = create<DomainStore>()(() => ({ ...EMPTY, booted: false 
 
 let transport: Transport | null = null;
 
-/** Starts the example restaurant in the browser. Safe to call more than once. */
-export function bootDomain(): void {
-  if (typeof window === "undefined" || useDomain.getState().booted) return;
-  useDomain.setState({ ...createSeed(Date.now()), booted: true });
-  transport = createTabTransport();
-  const self = transport;
-  self.subscribe((msg) => {
+function attachTransport(nextTransport: Transport): void {
+  transport = nextTransport;
+  nextTransport.subscribe((msg) => {
     if (msg.kind === "hello") {
       const { booted: _booted, ...state } = useDomain.getState();
-      void self.send({ kind: "snapshot", from: self.id, state });
+      void nextTransport.send({ kind: "snapshot", from: nextTransport.id, state });
     } else if (msg.kind === "snapshot") {
-      // A tab that has seen more of the service wins; a fresh tab adopts it.
       if (msg.state.version > useDomain.getState().version) useDomain.setState(msg.state);
     } else if (msg.kind === "event") {
       useDomain.setState((s) => produce(s, (d) => applyEvent(d, msg.event)));
@@ -40,12 +46,35 @@ export function bootDomain(): void {
       useSession.getState().signOut();
     }
   });
-  void self.send({ kind: "hello", from: self.id });
+}
+
+/** Inicia el dominio en modo Mock (local) o conectado al Backend Express + PostgreSQL. */
+export async function bootDomain(): Promise<void> {
+  if (typeof window === "undefined" || useDomain.getState().booted) return;
+
+  if (isMockMode()) {
+    useDomain.setState({ ...createSeed(Date.now()), booted: true });
+    const tabTransport = createTabTransport();
+    attachTransport(tabTransport);
+    void tabTransport.send({ kind: "hello", from: tabTransport.id });
+    return;
+  }
+
+  useDomain.setState({ booted: true });
+  try {
+    const remoteState = await httpClient.get<Domain>("/bootstrap");
+    useDomain.setState({ ...remoteState, booted: true });
+    attachTransport(createApiTransport());
+  } catch (err) {
+    useDomain.setState({ booted: false });
+    const msg = err instanceof Error ? err.message : "Error al conectar con el servidor.";
+    toast.error(msg);
+  }
 }
 
 /**
- * The only way to change restaurant data. The screen updates at once (optimistic); the event
- * then goes out to the other terminals, and if it is refused the change is rolled back.
+ * Única vía de escritura del sistema. Aplica el cambio optimista en pantalla
+ * y revierte automáticamente si el backend (o el transporte) lo rechaza.
  */
 export function dispatch(body: EventBody): string {
   const by = useSession.getState().staff?.id ?? "sistema";
