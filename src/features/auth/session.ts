@@ -1,7 +1,9 @@
 import { redirect } from "@tanstack/react-router";
 import { create } from "zustand";
+import { toast } from "sonner";
 import type { Staff } from "@/features/core/types";
 import { authService } from "@/services/authService";
+import { isMockMode } from "@/services/httpClient";
 import { canAccess, homeFor, type GuardedPath } from "./roles";
 
 const STORAGE_KEY = "brasaos_session";
@@ -11,10 +13,18 @@ function loadStoredSession(): { staff: Staff | null; token: string | null } {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return { staff: null, token: null };
-    const parsed = JSON.parse(raw) as { staff?: Staff; token?: string };
+    const parsed = JSON.parse(raw) as { staff?: Staff; token?: string; sessionId?: string };
+    const token = parsed.sessionId ?? parsed.token ?? null;
+
+    // En modo real, descarta cualquier token mock residual
+    if (!isMockMode() && (!token || token.startsWith("mock-jwt-"))) {
+      sessionStorage.removeItem(STORAGE_KEY);
+      return { staff: null, token: null };
+    }
+
     return {
       staff: parsed.staff ?? null,
-      token: parsed.token ?? null,
+      token,
     };
   } catch {
     return { staff: null, token: null };
@@ -33,21 +43,33 @@ interface SessionState {
 
 const initial = loadStoredSession();
 
-export const useSession = create<SessionState>()((set) => ({
+export const useSession = create<SessionState>()((set, get) => ({
   staff: initial.staff,
   token: initial.token,
   locked: false,
-  signIn: (staff, token = `mock-jwt-${staff.id}`) => {
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ staff, token }));
+  signIn: (staff, token) => {
+    const finalToken = token ?? (isMockMode() ? `mock-jwt-${staff.id}` : "");
+    if (!finalToken) {
+      throw new Error("No se recibió un ID de sesión válido del servidor.");
     }
-    set({ staff, token, locked: false });
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ staff, token: finalToken, sessionId: finalToken }),
+      );
+    }
+    set({ staff, token: finalToken, locked: false });
   },
   signOut: () => {
+    const hadToken = Boolean(get().token);
+    if (hadToken) {
+      void authService.logout().catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : "No se pudo cerrar la sesión en el servidor.");
+      });
+    }
     if (typeof window !== "undefined") {
       sessionStorage.removeItem(STORAGE_KEY);
     }
-    void authService.logout();
     set({ staff: null, token: null, locked: false });
   },
   lock: () => set({ locked: true }),
@@ -56,7 +78,9 @@ export const useSession = create<SessionState>()((set) => ({
 
 if (typeof window !== "undefined") {
   window.addEventListener("brasaos:unauthorized", () => {
-    useSession.getState().signOut();
+    if (useSession.getState().token) {
+      useSession.getState().signOut();
+    }
   });
 }
 

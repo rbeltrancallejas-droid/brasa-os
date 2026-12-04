@@ -19,16 +19,18 @@ src/
 
 Cada ruta se carga por separado, así que cada rol descarga solo sus pantallas.
 
-## Estado y tiempo real
+## Estado, persistencia y tiempo real
 
-- **Una sola vía de escritura:** `dispatch(evento)` en `features/core/store.ts`. Toda acción (sentar mesa, enviar comanda, cobrar, merma) es un evento con id, hora y autor.
-- **Transición atómica:** `applyEvent` en `reducer.ts` aplica el evento completo: enviar una comanda cambia el estado de la mesa, reparte platillos a cocina y bebidas a barra y descuenta inventario (PEPS) en el mismo paso.
-- **Interfaz optimista:** la pantalla se actualiza al instante; el evento sale por el transporte y, si este lo rechaza, se restaura el estado anterior y se avisa.
-- **Transporte (`shared/realtime.ts`):** hoy enlaza las pestañas del mismo navegador (un mesero en una pestaña, cocina en otra). Es el punto donde entra el canal del servidor: los eventos entrantes invalidan y actualizan el estado sin sondeo, por lo que no hay lecturas viejas que esperar a que caduquen.
-- **Sesión:** `features/auth/session.ts`, en memoria durante la etapa de datos de ejemplo.
+- **Escritura de dominio:** `dispatch(evento)` crea un evento con ID, hora y usuario. En modo mock lo aplica el reducer local y usa `BroadcastChannel`; en modo real lo aplica optimistamente, lo envía a `POST /api/events` y el backend confirma la transacción PostgreSQL antes de notificar a otros clientes.
+- **Fuente autoritativa:** `applyEvent` mantiene la proyección del frontend; `src/modules/events/handlers` persiste los cambios equivalentes en PostgreSQL. El ID de orden que produce `table/seat` o `tab/open` es el mismo en ambos lados.
+- **Bootstrap:** `GET /api/bootstrap` carga los dominios. Incluye órdenes, mesas, menú, inventario, turnos, avisos y auditoría.
+- **WebSocket:** `/ws` autentica el mismo identificador de sesión opaco que usa REST. El cliente recupera bootstrap al conectar o reconectar para reparar eventos perdidos y aplica los eventos de otros terminales.
+- **Autenticación:** PIN y correo se validan en Express; el token bearer es un ID de sesión aleatorio almacenado en `user_sessions`. Los descuentos y anulaciones requieren un comprobante JWT de autorización de administrador ligado a la sesión solicitante y con vencimiento de cinco minutos.
+- **Permisos:** el frontend protege rutas para UX; el backend vuelve a comprobar los roles al recibir eventos.
 
-## Pendiente al pasar a datos reales (Lovable Cloud)
+## Consideraciones operativas
 
-- Cuentas con contraseña y sesiones reales; PIN verificado en el servidor.
-- Tablas para mesas, comandas, turnos de caja, inventario y auditoría, con permisos por rol.
-- Canal en vivo entre dispositivos y cola local para microcortes de red.
+- Aplicar `db/schema.sql` en instalaciones nuevas. Para bases ya existentes, ejecutar `db/migrations/001_sessions_cash_and_notices.sql` con una cuenta que pueda crear tablas e índices.
+- Configurar `JWT_SECRET` con al menos 32 caracteres aleatorios. Usarlo solo como secreto de firma para aprobaciones de administrador; la sesión bearer se valida contra PostgreSQL.
+- `VITE_USE_MOCKS=true` habilita los datos demo. Para integrar API y WebSocket se requiere `VITE_USE_MOCKS=false`, PostgreSQL inicializado y el backend disponible.
+- Si falla el envío de un evento, el frontend vuelve a pedir el estado persistido; no restaura una copia anterior completa que pudiera borrar eventos concurrentes.

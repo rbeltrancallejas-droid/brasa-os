@@ -1,69 +1,157 @@
-import { STAFF } from "@/features/core/seed";
-import type { Staff } from "@/features/core/types";
 import { httpClient, isMockMode } from "./httpClient";
+import type { Role } from "@/features/auth/roles";
 
-export interface AuthResult {
-  staff: Staff;
+const SESSION_KEY = "brasaos_session";
+
+export interface SessionStaff {
+  id: string;
+  name: string;
+  role: Role;
+  email?: string | null;
+}
+
+export interface StoredSession {
+  sessionId: string;
   token: string;
+  staff: SessionStaff;
+  user: SessionStaff;
+}
+
+type RawLoginPayload = {
+  sessionId?: unknown;
+  token?: unknown;
+  staff?: unknown;
+  user?: unknown;
+  data?: {
+    sessionId?: unknown;
+    token?: unknown;
+    staff?: unknown;
+    user?: unknown;
+  };
+};
+
+const ROLES = new Set<Role>([
+  "ADMIN",
+  "CAJERO",
+  "MESERO",
+  "COCINA",
+  "BARMAN",
+  "HOSTESS",
+  "INVENTARIO",
+]);
+
+function normalizeSession(raw: RawLoginPayload): StoredSession {
+  const source = raw.data ?? raw;
+  const rawId =
+    typeof source.sessionId === "string" && source.sessionId.trim()
+      ? source.sessionId.trim()
+      : typeof source.token === "string" && source.token.trim()
+        ? source.token.trim()
+        : "";
+
+  if (!rawId || rawId.startsWith("mock-jwt-")) {
+    throw new Error("El servidor no devolvió un ID de sesión válido.");
+  }
+
+  const rawPerson = (source.staff ?? source.user ?? {}) as Record<string, unknown>;
+  const role = rawPerson["role"];
+  if (
+    typeof rawPerson["id"] !== "string" ||
+    typeof rawPerson["name"] !== "string" ||
+    typeof role !== "string" ||
+    !ROLES.has(role as Role)
+  ) {
+    throw new Error("El servidor devolvió datos de usuario inválidos.");
+  }
+
+  const member: SessionStaff = {
+    id: rawPerson["id"],
+    name: rawPerson["name"],
+    role: role as Role,
+    email: typeof rawPerson["email"] === "string" ? rawPerson["email"] : null,
+  };
+
+  return {
+    sessionId: rawId,
+    token: rawId,
+    staff: member,
+    user: member,
+  };
+}
+
+export function setSessionStorage(session: StoredSession): void {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+export function clearSessionStorage(): void {
+  sessionStorage.removeItem(SESSION_KEY);
+}
+
+export function getSessionStorage(): StoredSession | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    const sid = parsed.sessionId || parsed.token;
+    if (!sid || typeof sid !== "string" || sid.startsWith("mock-jwt-")) {
+      return null;
+    }
+    const member = parsed.staff ?? parsed.user;
+    if (!member) return null;
+    return {
+      sessionId: sid,
+      token: sid,
+      staff: member,
+      user: member,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export const authService = {
-  async loginWithPin(pin: string): Promise<AuthResult | null> {
+  async pinLogin(pin: string): Promise<StoredSession> {
     if (isMockMode()) {
-      const who = STAFF.find((s) => s.pin === pin);
-      if (!who) return null;
-      return { staff: who, token: `mock-jwt-${who.id}` };
+      throw new Error("El modo mock está activo (VITE_USE_MOCKS=true).");
     }
-
-    try {
-      return await httpClient.post<AuthResult>("/auth/pin-login", { pin });
-    } catch {
-      return null;
-    }
+    const res = await httpClient.post<RawLoginPayload>("/auth/pin-login", { pin });
+    const session = normalizeSession(res);
+    setSessionStorage(session);
+    return session;
   },
 
-  async loginWithEmail(email: string, password: string): Promise<AuthResult | null> {
+  async emailLogin(email: string, password: string): Promise<StoredSession> {
     if (isMockMode()) {
-      const normalized = email.trim().toLowerCase();
-      const who = STAFF.find((s) => s.email !== null && s.email === normalized && s.password === password);
-      if (!who) return null;
-      return { staff: who, token: `mock-jwt-${who.id}` };
+      throw new Error("El modo mock está activo (VITE_USE_MOCKS=true).");
     }
-
-    try {
-      return await httpClient.post<AuthResult>("/auth/login", {
-        email: email.trim().toLowerCase(),
-        password,
-      });
-    } catch {
-      return null;
-    }
+    const res = await httpClient.post<RawLoginPayload>("/auth/login", { email, password });
+    const session = normalizeSession(res);
+    setSessionStorage(session);
+    return session;
   },
 
-  async verifyAdminPin(pin: string, localStaff: Staff[]): Promise<string | null> {
+  async verifyAdminPin(pin: string): Promise<{ adminName: string; authorizationToken: string }> {
     if (isMockMode()) {
-      const admin = localStaff.find((s) => s.role === "ADMIN" && s.pin === pin);
-      return admin ? admin.name : null;
+      throw new Error("La verificación remota no está disponible en modo mock.");
     }
-
-    try {
-      const res = await httpClient.post<{ authorized: boolean; adminName: string }>(
-        "/auth/verify-admin-pin",
-        { pin },
-      );
-      return res.authorized ? res.adminName : null;
-    } catch {
-      return null;
+    const response = await httpClient.post<{
+      authorized: boolean;
+      adminName: string;
+      authorizationToken: string;
+    }>("/auth/verify-admin-pin", { pin });
+    if (!response.authorized || !response.adminName || !response.authorizationToken) {
+      throw new Error("PIN de administrador inválido.");
     }
+    return { adminName: response.adminName, authorizationToken: response.authorizationToken };
   },
 
-  async logout(): Promise<void> {
-    if (!isMockMode()) {
-      try {
+  async logout(sessionId = getSessionStorage()?.sessionId): Promise<void> {
+    try {
+      if (!isMockMode() && sessionId) {
         await httpClient.post("/auth/logout");
-      } catch {
-        // Siempre limpia sesión local aunque el servidor no responda
       }
+    } finally {
+      if (getSessionStorage()?.sessionId === sessionId) clearSessionStorage();
     }
   },
 };

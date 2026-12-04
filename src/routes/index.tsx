@@ -9,8 +9,10 @@ import { PinPad } from "@/features/auth/PinPad";
 import { homeFor, ROLE_LABEL } from "@/features/auth/roles";
 import { useSession } from "@/features/auth/session";
 import { STAFF } from "@/features/core/seed";
-import { bootDomain, dispatch } from "@/features/core/store";
+import { bootDomain, dispatch, useDomain } from "@/features/core/store";
 import type { Staff } from "@/features/core/types";
+import { authService, type SessionStaff } from "@/services/authService";
+import { isMockMode } from "@/services/httpClient";
 import { pageHead } from "@/shared/head";
 import { Logo } from "@/shared/Logo";
 
@@ -22,10 +24,12 @@ export const Route = createFileRoute("/")({
 function Access() {
   const staff = useSession((s) => s.staff);
   const signIn = useSession((s) => s.signIn);
+  const signOut = useSession((s) => s.signOut);
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState("");
+  const [pinError, setPinError] = useState("");
 
   const [ready, setReady] = useState(false);
 
@@ -36,26 +40,61 @@ function Access() {
 
   if (staff) return <Navigate to={homeFor(staff.role)} />;
 
-  const enter = (who: Staff) => {
-    signIn(who);
+  const enter = async (who: Staff, token?: string) => {
+    signIn(who, token);
+    await bootDomain();
+    if (!useSession.getState().token || !useDomain.getState().booted) {
+      signOut();
+      throw new Error("No se pudo cargar el estado del restaurante. Verifica la conexión e intenta de nuevo.");
+    }
     dispatch({ type: "audit/log", kind: "SESION", detail: `Entrada de ${who.name} (${ROLE_LABEL[who.role]})` });
     void navigate({ to: homeFor(who.role) });
   };
 
-  const tryPin = (pin: string) => {
-    const who = STAFF.find((s) => s.pin === pin);
-    if (!who) return false;
-    enter(who);
-    return true;
+  const fromSession = (member: SessionStaff): Staff => ({
+    ...member,
+    pin: "",
+    password: null,
+    email: member.email ?? null,
+  });
+
+  const tryPin = async (pin: string) => {
+    setPinError("");
+    if (isMockMode()) {
+      const who = STAFF.find((s) => s.pin === pin);
+      if (!who) return false;
+      void enter(who);
+      return true;
+    }
+
+    try {
+      const session = await authService.pinLogin(pin);
+      await enter(fromSession(session.staff), session.token);
+      return true;
+    } catch (error) {
+      setPinError(error instanceof Error ? error.message : "No se pudo iniciar sesión.");
+      return false;
+    }
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const who = STAFF.find(
-      (s) => s.email !== null && s.email === email.trim().toLowerCase() && s.password === password,
-    );
-    if (!who) return setFormError("Correo o contraseña incorrectos.");
-    enter(who);
+    setFormError("");
+    if (isMockMode()) {
+      const who = STAFF.find(
+        (s) => s.email !== null && s.email === email.trim().toLowerCase() && s.password === password,
+      );
+      if (!who) return setFormError("Correo o contraseña incorrectos.");
+      await enter(who);
+      return;
+    }
+
+    try {
+      const session = await authService.emailLogin(email.trim().toLowerCase(), password);
+      await enter(fromSession(session.staff), session.token);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "No se pudo iniciar sesión.");
+    }
   };
 
   return (
@@ -94,6 +133,11 @@ function Access() {
             </TabsList>
             <TabsContent value="pin" className="pt-4">
               <PinPad onTry={tryPin} />
+              {pinError && (
+                <p role="alert" className="mt-3 text-center text-sm font-medium text-danger">
+                  {pinError}
+                </p>
+              )}
             </TabsContent>
             <TabsContent value="correo" className="pt-6">
               <form onSubmit={submit} className="space-y-4">

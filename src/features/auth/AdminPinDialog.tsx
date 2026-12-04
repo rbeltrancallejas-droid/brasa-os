@@ -1,6 +1,9 @@
 import { ShieldCheck } from "lucide-react";
+import { useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useDomain } from "@/features/core/store";
+import { authService } from "@/services/authService";
+import { isMockMode } from "@/services/httpClient";
 import { PinPad } from "./PinPad";
 
 /** Asks for an administrator's PIN before a protected action (discounts, courtesies, voids). */
@@ -10,9 +13,31 @@ export function AdminPinDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  onAuthorized: (adminName: string) => void;
+  onAuthorized: (adminName: string, authorizationToken: string | null) => void;
 }) {
   const staff = useDomain((d) => d.staff);
+  const [verificationError, setVerificationError] = useState("");
+
+  const verifyPin = async (pin: string) => {
+    setVerificationError("");
+    try {
+      const approval = isMockMode()
+        ? {
+            adminName: staff.find((member) => member.role === "ADMIN" && member.pin === pin)?.name,
+            authorizationToken: null,
+          }
+        : await authService.verifyAdminPin(pin);
+      const { adminName, authorizationToken } = approval;
+      if (!adminName) return false;
+      onAuthorized(adminName, authorizationToken);
+      onOpenChange(false);
+      return true;
+    } catch (error) {
+      setVerificationError(error instanceof Error ? error.message : "No se pudo verificar el PIN.");
+      return false;
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm">
@@ -22,15 +47,12 @@ export function AdminPinDialog({
           </DialogTitle>
           <DialogDescription>Requiere el PIN de un administrador.</DialogDescription>
         </DialogHeader>
-        <PinPad
-          onTry={(pin) => {
-            const admin = staff.find((s) => s.role === "ADMIN" && s.pin === pin);
-            if (!admin) return false;
-            onAuthorized(admin.name);
-            onOpenChange(false);
-            return true;
-          }}
-        />
+        <PinPad onTry={verifyPin} />
+        {verificationError && (
+          <p role="alert" className="text-center text-sm font-medium text-danger">
+            {verificationError}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );

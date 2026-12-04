@@ -78,7 +78,12 @@ async function request<T>(method: string, endpoint: string, body?: unknown): Pro
       // Mantiene el mensaje genérico si la respuesta no es JSON
     }
 
-    if (res.status === 401) {
+    const isAuthEndpoint =
+      path.startsWith("/auth/login") ||
+      path.startsWith("/auth/pin-login") ||
+      path.startsWith("/auth/logout");
+
+    if (res.status === 401 && !isAuthEndpoint && token) {
       window.dispatchEvent(new CustomEvent("brasaos:unauthorized"));
     }
     throw new ApiError(res.status, message);

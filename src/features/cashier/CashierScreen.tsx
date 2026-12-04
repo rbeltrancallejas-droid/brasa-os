@@ -305,7 +305,7 @@ function DiscountDialog({ open, onOpenChange, order }: { open: boolean; onOpenCh
           <Button className="h-12 font-semibold" disabled={!reason.trim()} onClick={() => { onOpenChange(false); setAsking(true); }}>Pedir autorización</Button>
         </DialogContent>
       </Dialog>
-      <AdminPinDialog open={asking} onOpenChange={setAsking} title="Autorizar descuento" onAuthorized={(admin) => { dispatch({ type: "order/discount", orderId: order.id, pct, reason: reason.trim(), authorizedBy: admin }); toast.success("Descuento aplicado"); }} />
+      <AdminPinDialog open={asking} onOpenChange={setAsking} title="Autorizar descuento" onAuthorized={(admin, authorizationToken) => { dispatch({ type: "order/discount", orderId: order.id, pct, reason: reason.trim(), authorizedBy: admin, authorizationToken }); toast.success("Descuento aplicado"); }} />
     </>
   );
 }
@@ -331,7 +331,7 @@ function VoidDialog({ open, onOpenChange, order, onDone }: { open: boolean; onOp
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AdminPinDialog open={asking} onOpenChange={setAsking} title="Autorizar anulación" onAuthorized={(admin) => { dispatch({ type: "order/void", orderId: order.id, reason: reason.trim(), authorizedBy: admin }); toast("Cuenta anulada"); onDone(); }} />
+      <AdminPinDialog open={asking} onOpenChange={setAsking} title="Autorizar anulación" onAuthorized={(admin, authorizationToken) => { dispatch({ type: "order/void", orderId: order.id, reason: reason.trim(), authorizedBy: admin, authorizationToken }); toast("Cuenta anulada"); onDone(); }} />
     </>
   );
 }

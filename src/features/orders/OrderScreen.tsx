@@ -278,6 +278,7 @@ function ItemDialog({ item, seat, close, onAdd }: { item: MenuItem; seat: number
               onAdd({
                 qty,
                 extrasTotal,
+                extras: item.extras.filter((extra) => extras.includes(extra.name)),
                 mods: [...(item.doneness ? [doneness] : []), ...without.map((w) => `Sin ${w}`), ...extras.map((e) => `Extra ${e.toLowerCase()}`)],
                 allergy: allergy.trim() ? `Alergia: ${allergy.trim()}` : null,
               });

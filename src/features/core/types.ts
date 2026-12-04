@@ -59,6 +59,7 @@ export interface OrderItem {
   name: string;
   price: number;
   extrasTotal: number;
+  extras: { name: string; price: number }[];
   qty: number;
   seat: number;
   course: 0 | 1 | 2 | 3;
@@ -207,7 +208,14 @@ export type EventBody =
   | { type: "station/bump"; orderId: string; station: Station }
   | { type: "order/deliver"; orderId: string }
   | { type: "order/requestBill"; orderId: string }
-  | { type: "order/discount"; orderId: string; pct: number; reason: string; authorizedBy: string }
+  | {
+      type: "order/discount";
+      orderId: string;
+      pct: number;
+      reason: string;
+      authorizedBy: string;
+      authorizationToken?: string | null;
+    }
   | {
       type: "order/pay";
       orderId: string;
@@ -216,7 +224,13 @@ export type EventBody =
       tipMethod: PayMethod | null;
       shiftId: string;
     }
-  | { type: "order/void"; orderId: string; reason: string; authorizedBy: string }
+  | {
+      type: "order/void";
+      orderId: string;
+      reason: string;
+      authorizedBy: string;
+      authorizationToken?: string | null;
+    }
   | { type: "shift/open"; cashierId: string; openingFloat: number }
   | { type: "shift/movement"; shiftId: string; kind: MovementKind; amount: number; note: string }
   | { type: "shift/close"; shiftId: string; closing: ShiftClosing }

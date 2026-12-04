@@ -113,7 +113,7 @@ const MENU: MenuItem[] = [
 
 export function makeItem(menu: MenuItem, id: string, seat: number, extra: Partial<OrderItem> = {}): OrderItem {
   return {
-    id, menuItemId: menu.id, name: menu.name, price: menu.price, extrasTotal: 0, qty: 1, seat,
+    id, menuItemId: menu.id, name: menu.name, price: menu.price, extrasTotal: 0, extras: [], qty: 1, seat,
     course: menu.course, station: menu.station, mods: [], allergy: null, status: "BORRADOR",
     firedAt: null, readyAt: null, ...extra,
   };

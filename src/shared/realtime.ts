@@ -4,7 +4,8 @@ export type BusMessage =
   | { kind: "hello"; from: string }
   | { kind: "snapshot"; from: string; state: Domain }
   | { kind: "event"; from: string; event: DomainEvent }
-  | { kind: "sign-out-others"; from: string };
+  | { kind: "sign-out-others"; from: string; staffId?: string }
+  | { kind: "sign-out"; from: string };
 
 /**
  * Transport seam for live updates. In the example-data stage it links the tabs of one browser;
@@ -12,9 +13,10 @@ export type BusMessage =
  */
 export interface Transport {
   id: string;
-  /** Resolves when the event is accepted; a rejection makes the store roll the change back. */
+  /** Resolves when the event is accepted; a rejection triggers a server-state refresh. */
   send(message: BusMessage): Promise<void>;
   subscribe(handler: (message: BusMessage) => void): void;
+  close(): void;
 }
 
 export function createTabTransport(): Transport {
@@ -31,6 +33,9 @@ export function createTabTransport(): Transport {
       channel.onmessage = (e: MessageEvent<BusMessage>) => {
         if (e.data.from !== id) handler(e.data);
       };
+    },
+    close() {
+      channel?.close();
     },
   };
 }

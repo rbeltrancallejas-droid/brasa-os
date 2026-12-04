@@ -8,9 +8,16 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
  * Touch PIN pad (4 to 6 digits). `onTry` is called from the 4th digit on and returns true
  * when the PIN is accepted, so a valid PIN signs in without pressing anything else.
  */
-export function PinPad({ onTry, listenKeyboard = true }: { onTry: (pin: string) => boolean; listenKeyboard?: boolean }) {
+export function PinPad({
+  onTry,
+  listenKeyboard = true,
+}: {
+  onTry: (pin: string) => boolean | Promise<boolean>;
+  listenKeyboard?: boolean;
+}) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
   const pinRef = useRef("");
   const tryRef = useRef(onTry);
   tryRef.current = onTry;
@@ -21,34 +28,56 @@ export function PinPad({ onTry, listenKeyboard = true }: { onTry: (pin: string) 
   }, []);
 
   const push = useCallback(
-    (digit: string) => {
+    async (digit: string) => {
+      if (pending) return;
       setError(false);
       const next = (pinRef.current + digit).slice(0, 6);
-      if (next.length >= 4 && tryRef.current(next)) return update("");
+      update(next);
+      if (next.length >= 4) {
+        setPending(true);
+        try {
+          if (await tryRef.current(next)) {
+            update("");
+            return;
+          }
+        } finally {
+          setPending(false);
+        }
+      }
       if (next.length === 6) {
         setError(true);
         return update("");
       }
-      update(next);
     },
-    [update],
+    [pending, update],
   );
 
   const back = useCallback(() => update(pinRef.current.slice(0, -1)), [update]);
 
-  const submit = useCallback(() => {
+  const submit = useCallback(async () => {
+    if (pending) return;
     const current = pinRef.current;
-    if (current.length < 4 || !tryRef.current(current)) setError(true);
-    update("");
-  }, [update]);
+    if (current.length < 4) {
+      setError(true);
+      update("");
+      return;
+    }
+    setPending(true);
+    try {
+      if (!(await tryRef.current(current))) setError(true);
+    } finally {
+      setPending(false);
+      update("");
+    }
+  }, [pending, update]);
 
   useEffect(() => {
     if (!listenKeyboard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (/^\d$/.test(e.key)) push(e.key);
+      if (/^\d$/.test(e.key)) void push(e.key);
       else if (e.key === "Backspace") back();
-      else if (e.key === "Enter") submit();
+      else if (e.key === "Enter") void submit();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -74,17 +103,17 @@ export function PinPad({ onTry, listenKeyboard = true }: { onTry: (pin: string) 
       </p>
       <div className="grid grid-cols-3 gap-3">
         {KEYS.map((k) => (
-          <button key={k} type="button" className={key} onClick={() => push(k)}>
+          <button key={k} type="button" className={key} disabled={pending} onClick={() => void push(k)}>
             {k}
           </button>
         ))}
-        <button type="button" className={cn(key, "text-base")} onClick={back} aria-label="Borrar">
+        <button type="button" className={cn(key, "text-base")} disabled={pending} onClick={back} aria-label="Borrar">
           <Delete className="mx-auto size-6" />
         </button>
-        <button type="button" className={key} onClick={() => push("0")}>
+        <button type="button" className={key} disabled={pending} onClick={() => void push("0")}>
           0
         </button>
-        <button type="button" className={cn(key, "bg-primary text-base text-primary-foreground hover:bg-primary/90")} onClick={submit}>
+        <button type="button" className={cn(key, "bg-primary text-base text-primary-foreground hover:bg-primary/90")} disabled={pending} onClick={() => void submit()}>
           Entrar
         </button>
       </div>
