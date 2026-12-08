@@ -25,16 +25,54 @@
 11. [Equipo de desarrollo](#-equipo-de-desarrollo)
 
 ## 📖 Descripción general
-**Brasa-OS** es un sistema de Punto de Venta (POS, por sus siglas en inglés) y gestión operativa diseñado para atender las actividades cotidianas de restaurantes, cafeterías y bares. Su propósito es integrar en una sola plataforma los procesos que normalmente se realizan desde distintas áreas del establecimiento, como la recepción de clientes, la administración de mesas, el registro de pedidos, la preparación de alimentos y bebidas, los cobros, los cortes de caja y el control de inventario. En muchos establecimientos, estas actividades se gestionan mediante herramientas independientes o procedimientos manuales. Por ejemplo, un mesero puede anotar una orden en papel y comunicarla verbalmente a cocina; posteriormente, el personal de caja debe recuperar la información para realizar el cobro, mientras que el inventario se lleva en registros separados. Esta forma de trabajo puede ocasionar pedidos extraviados, retrasos, duplicidad de información, falta de coordinación entre áreas y diferencias al momento de revisar los ingresos o las existencias. Brasa-OS busca reducir estos problemas al centralizar la operación en un sistema digital. La información se registra una sola vez y puede ser consultada por las áreas que participan en el proceso. De esta manera, cuando un mesero captura una comanda, el personal de cocina y barra puede recibir la información correspondiente sin depender de una comunicación manual. Del mismo modo, caja puede consultar el estado de las cuentas y el personal administrativo puede supervisar la actividad del establecimiento.
+
+**Brasa-OS** es un sistema de Punto de Venta (POS, por sus siglas en inglés) y gestión operativa diseñado para atender las actividades cotidianas de restaurantes, cafeterías y bares.
+
+* **Propósito del sistema:** Integrar en una sola plataforma los procesos que normalmente se realizan en distintas áreas del establecimiento:
+  * Recepción de clientes y administración de mesas.
+  * Registro de pedidos (comandas).
+  * Preparación de alimentos y bebidas.
+  * Cobros, cortes de caja y control de inventario.
+* **Problemática del trabajo manual:** En muchos negocios estas tareas se llevan con herramientas separadas o de forma manual (por ejemplo, el mesero anota la orden en papel y avisa verbalmente a cocina, caja         recupera los datos aparte para cobrar y el inventario se registra por separado). Esto suele provocar:
+  * Pedidos extraviados y retrasos en la atención.
+  * Duplicidad de información y falta de coordinación entre áreas.
+  * Diferencias al revisar los ingresos o las existencias.
+* **Solución digital centralizada:** Brasa-OS reduce estos problemas al registrar la información una sola vez para que todas las áreas involucradas la consulten al momento:
+  * Cuando el mesero captura una comanda, cocina y barra la reciben sin depender de avisos manuales.
+  * Caja consulta directamente el estado actualizado de las cuentas para realizar el cobro.
+  * El área administrativa supervisa en todo momento la actividad del establecimiento.
+
 ### Una plataforma organizada por funciones
-La aplicación cuenta con distintas interfaces de acuerdo con las responsabilidades del personal. Entre ellas se encuentran las pantallas de recepción y comedor, las estaciones de preparación de cocina y barra, la interfaz de caja, el control de inventario y el panel administrativo. El acceso se organiza mediante perfiles de trabajo y códigos PIN. Este mecanismo permite que cada integrante del establecimiento ingrese de forma rápida y utilice las herramientas que corresponden a su función. Así, la interfaz de un mesero se enfoca en las mesas y comandas, mientras que la de cocina se concentra en los pedidos que deben prepararse. La plataforma está pensada para utilizarse desde diferentes dispositivos con navegador web. Esto permite que una tableta, una computadora o un monitor ubicado en una estación de trabajo acceda al mismo sistema, sin que cada área tenga que mantener una aplicación independiente.
+
+La aplicación adapta sus pantallas y herramientas según las responsabilidades de cada puesto de trabajo:
+
+* **Interfaces por área:** Incluye vistas específicas para recepción y comedor, estaciones de preparación de cocina y barra, caja, control de inventario y panel administrativo.
+* **Acceso rápido por perfil y PIN:** Cada integrante ingresa mediante su perfil de trabajo y un código PIN para utilizar únicamente las funciones de su rol (por ejemplo, la vista del mesero se enfoca en mesas y comandas, mientras que la de cocina muestra los pedidos por preparar).
+* **Uso desde cualquier navegador web:** Puede abrirse desde tabletas, computadoras o monitores en distintas estaciones de trabajo conectándose al mismo sistema, sin necesidad de instalar o mantener aplicaciones independientes por área.
+
 ### Sincronización de la operación
-Uno de los elementos centrales de Brasa-OS es la comunicación en tiempo real. El sistema combina una API REST para procesar operaciones y WebSockets para distribuir avisos de cambios a las terminales que permanecen conectadas. Cuando una operación se registra correctamente, el Backend actualiza la información correspondiente en PostgreSQL y comunica el cambio a las demás pantallas involucradas. Por ejemplo, al confirmar una comanda, cocina puede visualizar los alimentos pendientes y barra puede consultar las bebidas solicitadas. Esto evita que cada estación dependa de actualizar manualmente la página para conocer los movimientos recientes. La sincronización también contribuye a que las distintas áreas trabajen con información compartida. Los cambios realizados en una terminal pueden reflejarse en las demás según el flujo definido por el sistema.
+
+Uno de los elementos centrales de Brasa-OS es la comunicación en tiempo real entre terminales:
+
+* **API REST + WebSockets:** Combina una API REST para procesar las operaciones con WebSockets para enviar avisos inmediatos de cambios a todas las pantallas conectadas.
+* **Guardado y aviso inmediato:** Al registrarse una operación, el Backend actualiza los datos en **PostgreSQL** y notifica automáticamente a las demás estaciones involucradas.
+* **Actualización sin recargar la página:** Al confirmar una comanda, cocina visualiza de inmediato los alimentos pendientes y barra consulta las bebidas solicitadas, sin tener que actualizar manualmente el navegador.
+* **Información compartida:** Los movimientos realizados en una terminal se reflejan en las demás de acuerdo con el flujo del sistema, manteniendo coordinadas a todas las áreas.
+
 ### Entorno de ejecución y despliegue
-Brasa-OS no se limita a funcionar en una computadora de desarrollo. El proyecto fue desplegado en un entorno de producción sobre **Amazon Web Services (AWS)**, utilizando una instancia virtual **EC2** con **Debian 13** como sistema operativo. En esta instancia se coordinan los principales componentes de la aplicación. **Nginx** recibe las conexiones de los usuarios y entrega los archivos del Frontend; también funciona como intermediario para las solicitudes dirigidas al Backend. La lógica de negocio se ejecuta mediante **Node.js y Express**, mientras que **PM2** supervisa el proceso para facilitar su continuidad. La información operativa se almacena en **PostgreSQL**, que permanece protegido dentro del entorno del servidor. La instancia cuenta con una dirección IP pública fija mediante Elastic IP, de modo que el punto de acceso no dependa de una dirección temporal que pueda cambiar después de reiniciar el servidor. Las reglas de seguridad de AWS controlan qué conexiones pueden llegar a la máquina y evitan que los servicios internos tengan que exponerse directamente a Internet. Con esta infraestructura, los dispositivos autorizados pueden acceder al sistema desde un navegador y trabajar sobre una fuente de información centralizada. El resultado es una solución que integra la interfaz de usuario, el procesamiento de operaciones, la comunicación en tiempo real y el almacenamiento persistente en un mismo entorno de despliegue.
+
+Brasa-OS no se limita a funcionar en una computadora de desarrollo; fue desplegado en un entorno real de producción en la nube donde colaboran los siguientes elementos:
+
+* **Infraestructura en AWS:** Alojado en **Amazon Web Services (AWS)** sobre una instancia virtual **EC2** con sistema operativo **Debian 13**.
+* **Servidor web (Nginx):** Recibe las conexiones de los usuarios, entrega los archivos del Frontend y actúa como intermediario para las solicitudes dirigidas al Backend.
+* **Backend y continuidad (Node.js, Express y PM2):** Ejecuta la lógica de negocio con **Node.js y Express**, supervisado por **PM2** para mantener el servicio activo de forma continua.
+* **Base de datos protegida (PostgreSQL):** Almacena la información operativa de forma persistente y resguardada internamente dentro del servidor.
+* **Dirección fija (Elastic IP):** Cuenta con una IP pública fija para que el punto de acceso no cambie si el servidor se reinicia.
+* **Seguridad de red:** Las reglas de seguridad de AWS controlan qué conexiones llegan a la instancia y evitan exponer los servicios internos directamente a Internet.
+* **Operación integrada:** Permite que los dispositivos autorizados accedan desde un navegador a una fuente de datos centralizada, uniendo interfaz de usuario, procesamiento de operaciones, tiempo real y almacenamiento persistente en un mismo entorno de despliegue.
 
 ## 🌐 Repositorio y accesos
-El código fuente de Brasa-OS se encuentra en un repositorio que contiene tanto el Frontend como el Backend. La rama principal de referencia es `main`.
+El proyecto se encuentra desplegado y activo en la nube de **Amazon Web Services (AWS)** bajo un único enlace general de acceso. Al ingresar a `http://18.191.147.87/` desde cualquier navegador, se carga la interfaz interactiva del sistema (**Frontend**) ya integrada en tiempo real con el servidor de lógica de negocio y la base de datos (**Backend**), permitiendo operar todos los módulos del restaurante directamente desde la nube.
 
 | Recurso | Descripción | Acceso |
 | --- | --- | --- |
@@ -189,7 +227,7 @@ PostgreSQL permite mantener la información en un único lugar y relacionar los 
 Cada tecnología cumple una función dentro de un mismo recorrido. React presenta la interfaz; TypeScript ayuda a mantener organizados los datos utilizados por ella; Vite prepara la aplicación para desarrollo y producción. Cuando una persona realiza una operación, el Frontend se comunica con Express mediante la API REST. Node.js ejecuta las reglas del Backend y utiliza `pg` para consultar o actualizar PostgreSQL. Si el cambio debe comunicarse a otras pantallas, el servidor utiliza WebSocket para emitir el evento. Finalmente, en producción, Nginx recibe el tráfico web y PM2 mantiene supervisado el proceso del Backend dentro de la instancia EC2. La combinación permite que los usuarios trabajen desde distintos dispositivos sin instalar una aplicación independiente en cada uno y que la información se gestione desde una infraestructura centralizada.
 
 ---
-## 💻 Cómo ejecutar el proyecto localmente
+## 💻 Cómo ejecutar el proyecto 
 El repositorio incluye el Frontend en la carpeta raíz y el Backend dentro de `brasa-os-backend/`. Por ello, cada parte cuenta con sus propias dependencias y su propio archivo de configuración. Existen dos formas de ejecutar Brasa-OS en una computadora:
 - **Modo demostración:** permite abrir la interfaz y explorar las pantallas utilizando datos simulados, sin levantar el Backend ni configurar PostgreSQL.
 - **Modo completo:** ejecuta el Frontend, el Backend y PostgreSQL para probar el funcionamiento integrado y la persistencia real de la información.
@@ -475,23 +513,73 @@ CORS_ORIGIN=http://localhost:5173
 
 ---
 ## ☁️ Despliegue en la nube
-Brasa-OS se encuentra desplegado en **Amazon Web Services (AWS)** para permitir que diferentes dispositivos accedan al sistema mediante un navegador web y trabajen sobre una misma instalación. El entorno utiliza una instancia **Amazon EC2** con **Debian 13**. Dentro de ella se ejecutan los componentes necesarios para entregar la interfaz, procesar las solicitudes, mantener la comunicación en tiempo real y almacenar los registros operativos. La infraestructura fue organizada para que los usuarios tengan un punto de acceso web, mientras que los servicios encargados de procesar y guardar la información permanezcan dentro del entorno del servidor.
-### Componentes del entorno de producción
-**Amazon EC2** EC2 proporciona el servidor virtual donde se ejecuta Brasa-OS. En esta instancia se encuentran instalados el sistema operativo, el servidor web, el entorno de Node.js, el proceso del Backend y PostgreSQL. Al estar alojados en una misma máquina virtual, estos componentes pueden comunicarse internamente sin que sea necesario publicar cada servicio como un acceso independiente para los usuarios. **Debian 13** Debian 13 es el sistema operativo instalado en la instancia. Proporciona el entorno Linux sobre el cual se ejecutan y administran los servicios utilizados por la aplicación. **Nginx** Nginx es el servidor web que recibe las conexiones de los navegadores. Su trabajo consiste en entregar los archivos compilados del Frontend y dirigir hacia el Backend las solicitudes que necesitan procesamiento. Esto permite que el usuario acceda a la aplicación desde una dirección web, sin tener que conocer cómo están distribuidos internamente los servicios. **Node.js y Express** El Backend se ejecuta como un servicio de Node.js utilizando Express. Es responsable de procesar las solicitudes, aplicar las validaciones de negocio, comunicarse con PostgreSQL y gestionar los avisos que se distribuyen mediante WebSocket. **PM2** PM2 supervisa el proceso del Backend. Permite revisar si el servicio se encuentra activo, consultar sus registros y administrarlo cuando es necesario reiniciarlo. También facilita que el Backend vuelva a ejecutarse después de un reinicio del servidor, de acuerdo con la configuración de inicio establecida en el entorno. **PostgreSQL** PostgreSQL conserva la información operativa del sistema. La base de datos se mantiene dentro del entorno de producción y el Backend es el encargado de comunicarse con ella. Los usuarios no necesitan conectarse directamente a PostgreSQL. Todas las operaciones de la aplicación pasan por el servidor, que determina qué información se consulta o modifica. **Elastic IP y reglas de seguridad** La instancia EC2 tiene asociada una dirección Elastic IP para mantener un punto de acceso público estable. Además, las reglas de seguridad de AWS controlan el tráfico que puede llegar al servidor. El acceso web se habilita para los usuarios, mientras que el acceso administrativo se limita a las conexiones autorizadas. Los servicios internos no necesitan quedar abiertos directamente a Internet.
+
+**Brasa-OS** se encuentra desplegado en **Amazon Web Services (AWS)** bajo la siguiente estructura general:
+
+* **Acceso compartido desde navegador:** Permite que diferentes dispositivos accedan al sistema mediante un navegador web y trabajen sobre una misma instalación.
+* **Entorno del servidor:** Utiliza una instancia **Amazon EC2** con **Debian 13**, dentro de la cual se ejecutan los componentes necesarios para entregar la interfaz, procesar las solicitudes, mantener la comunicación en tiempo real y almacenar los registros operativos.
+* **Organización de la infraestructura:** Está diseñada para que los usuarios tengan un único punto de acceso web, mientras que los servicios encargados de procesar y guardar la información permanecen dentro del entorno del servidor.
+
+### Componentes del entorno de producción en la nube 
+
+* **Amazon EC2:**
+  * Proporciona el servidor virtual donde se ejecuta Brasa-OS.
+  * En esta instancia se encuentran instalados el sistema operativo, el servidor web, el entorno de Node.js, el proceso del Backend y PostgreSQL.
+  * Al estar alojados en una misma máquina virtual, estos componentes se comunican internamente sin necesidad de publicar cada servicio como un acceso independiente para los usuarios.
+* **Debian 13:**
+  * Es el sistema operativo instalado en la instancia.
+  * Proporciona el entorno Linux sobre el cual se ejecutan y administran los servicios utilizados por la aplicación.
+* **Nginx:**
+  * Es el servidor web que recibe las conexiones de los navegadores.
+  * Su trabajo consiste en entregar los archivos compilados del Frontend y dirigir hacia el Backend las solicitudes que necesitan procesamiento.
+  * Permite que el usuario acceda a la aplicación desde una dirección web, sin tener que conocer cómo están distribuidos internamente los servicios.
+* **Node.js y Express:**
+  * El Backend se ejecuta como un servicio de Node.js utilizando Express.
+  * Es responsable de procesar las solicitudes, aplicar las validaciones de negocio, comunicarse con PostgreSQL y gestionar los avisos que se distribuyen mediante WebSocket.
+* **PM2:**
+  * Supervisa el proceso del Backend.
+  * Permite revisar si el servicio se encuentra activo, consultar sus registros y administrarlo cuando es necesario reiniciarlo.
+  * Facilita que el Backend vuelva a ejecutarse después de un reinicio del servidor, de acuerdo con la configuración de inicio establecida en el entorno.
+* **PostgreSQL:**
+  * Conserva la información operativa del sistema dentro del entorno de producción, siendo el Backend el encargado de comunicarse con ella.
+  * Los usuarios no necesitan conectarse directamente a PostgreSQL; todas las operaciones de la aplicación pasan por el servidor, que determina qué información se consulta o modifica.
+* **Elastic IP y reglas de seguridad:**
+  * La instancia EC2 tiene asociada una dirección **Elastic IP** para mantener un punto de acceso público estable.
+  * Las reglas de seguridad de AWS controlan el tráfico que llega al servidor: el acceso web se habilita para los usuarios, el acceso administrativo se limita a las conexiones autorizadas y los servicios internos no quedan abiertos directamente a Internet.
+
 ### ¿Cómo funciona el acceso desde Internet?
-Cuando un usuario abre Brasa-OS desde una computadora o tableta, el navegador se conecta a la dirección pública del servidor. Nginx recibe la conexión y entrega los archivos del Frontend para que la aplicación se muestre en el navegador. A partir de ese momento, las acciones del usuario se comunican con el Backend a través de la misma entrada web. Cuando se realiza una operación, Nginx dirige la solicitud hacia Node.js. El Backend procesa los datos y, cuando corresponde, consulta o actualiza PostgreSQL. Después, puede enviar notificaciones a las terminales conectadas mediante WebSocket. Este proceso permite que las distintas áreas utilicen la misma plataforma sin tener que acceder directamente a los servicios internos del servidor.
+
+El recorrido de conexión y uso desde cualquier dispositivo funciona de la siguiente manera:
+
+* **Conexión inicial:** Cuando un usuario abre Brasa-OS desde una computadora o tableta, el navegador se conecta a la dirección pública del servidor.
+* **Entrega de la interfaz:** Nginx recibe la conexión y entrega los archivos del Frontend para que la aplicación se muestre en el navegador.
+* **Comunicación unificada:** A partir de ese momento, las acciones del usuario se comunican con el Backend a través de la misma entrada web.
+* **Procesamiento y base de datos:** Cuando se realiza una operación, Nginx dirige la solicitud hacia Node.js; el Backend procesa los datos y, cuando corresponde, consulta o actualiza PostgreSQL.
+* **Notificaciones en vivo:** Después, el Backend puede enviar notificaciones a las terminales conectadas mediante WebSocket.
+* **Protección interna:** Este proceso permite que las distintas áreas utilicen la misma plataforma sin tener que acceder directamente a los servicios internos del servidor.
+
 ### ¿Por qué se utiliza esta organización?
+
 La distribución de responsabilidades permite mantener un entorno de ejecución más ordenado:
-- Los usuarios acceden a la aplicación mediante el servidor web.
-- Nginx centraliza la entrada de las conexiones y entrega el Frontend.
-- Node.js procesa las operaciones y aplica las reglas del sistema.
-- WebSocket comunica los cambios a las terminales conectadas.
-- PostgreSQL conserva la información de forma persistente.
-- PM2 supervisa la ejecución del Backend.
-- Las reglas de seguridad de AWS limitan las conexiones que pueden llegar a la instancia.
-De esta manera, no es necesario que cada dispositivo tenga instalada una copia independiente de la aplicación o una conexión directa con la base de datos.
+
+* **Acceso web:** Los usuarios acceden a la aplicación mediante el servidor web.
+* **Nginx:** Centraliza la entrada de las conexiones y entrega el Frontend.
+* **Node.js:** Procesa las operaciones y aplica las reglas del sistema.
+* **WebSocket:** Comunica los cambios a las terminales conectadas.
+* **PostgreSQL:** Conserva la información de forma persistente.
+* **PM2:** Supervisa la ejecución del Backend.
+* **Reglas de seguridad de AWS:** Limitan las conexiones que pueden llegar a la instancia.
+* **Sin instalaciones por dispositivo:** De esta manera, no es necesario que cada dispositivo tenga instalada una copia independiente de la aplicación o una conexión directa con la base de datos.
+
 ### Consideraciones para mantener el entorno
-El despliegue no termina cuando la aplicación queda disponible. También es necesario mantener actualizados sus componentes y cuidar la información utilizada para acceder al servidor. Al realizar cambios en el Frontend, se debe generar nuevamente la versión compilada para que Nginx pueda entregar los archivos actualizados. Los cambios del Backend deben aplicarse en el entorno del servidor y el proceso de Node.js debe reiniciarse cuando sea necesario para que utilice la nueva versión. Después de una actualización conviene comprobar que la interfaz abra correctamente, que la API responda, que PostgreSQL esté disponible y que las notificaciones en tiempo real sigan funcionando. También es importante conservar respaldos de la base de datos y proteger las credenciales de acceso. Un despliegue estable depende tanto de que los servicios estén activos como de que la información y las claves necesarias para operarlos se mantengan seguras.
+
+El despliegue no termina cuando la aplicación queda disponible; también es necesario mantener actualizados sus componentes y cuidar la información utilizada para acceder al servidor:
+
+* **Actualización del Frontend:** Al realizar cambios en el Frontend, se debe generar nuevamente la versión compilada para que Nginx pueda entregar los archivos actualizados.
+* **Actualización del Backend:** Los cambios del Backend deben aplicarse en el entorno del servidor y el proceso de Node.js debe reiniciarse cuando sea necesario para que utilice la nueva versión.
+* **Comprobación posterior:** Después de una actualización conviene comprobar que la interfaz abra correctamente, que la API responda, que PostgreSQL esté disponible y que las notificaciones en tiempo real sigan funcionando.
+* **Respaldos y credenciales:** Es importante conservar respaldos de la base de datos y proteger las credenciales de acceso.
+* **Estabilidad y seguridad:** Un despliegue estable depende tanto de que los servicios estén activos como de que la información y las claves necesarias para operarlos se mantengan seguras.
 
 ---
 ## 🔐 Seguridad y protección de credenciales
@@ -628,15 +716,16 @@ El proceso de inicialización debe ejecutarse como parte de la preparación de u
 4. Confirma que `VITE_USE_MOCKS=false` cuando quieras utilizar el Backend real.
 5. Si modificaste el `.env` del Frontend, detén Vite con `Ctrl + C` y vuelve a ejecutar `npm run dev`.
 6. Abre nuevamente la aplicación y prueba la operación.
+   
 ## 👥 Equipo de desarrollo
 Brasa-OS fue desarrollado como un proyecto de trabajo colaborativo. En esta sección se identifican los integrantes responsables de su construcción y las funciones desempeñadas durante el desarrollo.
 
-| Integrante | Rol / Responsabilidad | Unidad académica |
+| Integrante | Rol / Responsabilidad | 
 | --- | --- | --- |
-| `[Nombre completo del integrante 1]` | `[Rol o responsabilidades]` | `[Nombre de la unidad académica]` |
-| `[Nombre completo del integrante 2]` | `[Rol o responsabilidades]` | `[Nombre de la unidad académica]` |
-| `[Nombre completo del integrante 3]` | `[Rol o responsabilidades]` | `[Nombre de la unidad académica]` |
-| `[Nombre completo del integrante 4]` | `[Rol o responsabilidades]` | `[Nombre de la unidad académica]` |
+| `[Raul Alejandro Beltran Callejas]` | `[Frontend]` | 
+| `[Sugely Garcia Diaz]` | `[Backend]` | 
+| `[Cuauhtémoc Flores Estrata]` | `[Despliegue en la nube]` | 
+| `[Williams Alejandro Diaz]` | `[Backend y Despliegue en la nube]` | 
 **Fecha de elaboración / actualización:** Diciembre de 2026.
 
 ---
